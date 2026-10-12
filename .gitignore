@@ -218,3 +218,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# local dev files
+Assesment.pdf
+**.md
+!README.md
