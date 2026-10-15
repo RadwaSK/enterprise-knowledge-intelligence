@@ -1,0 +1,100 @@
+# Three local containers: database, backend (API + local CPU embeddings/generation), frontend.
+# The only thing that needs to be installed on the host is Docker. Everything else (Python,
+# PyTorch, Node, the two models) lives inside the containers.
+#
+#   docker compose up --build     # first run: builds images, downloads models (~2 GB), starts all three
+#   docker compose up             # later runs: fast, nothing is re-downloaded
+#   docker compose down           # stop (keeps all data: database, storage, downloaded models)
+#   docker compose down -v        # stop AND delete all of the above — only do this on purpose
+#
+# Open http://localhost:5173 once all three services report healthy/started.
+#
+# The credential defaults below are a LOCAL DEVELOPMENT password, not a secret.
+name: ekip
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: ekip-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ekip}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ekip_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-ekip}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"   # loopback only; optional direct psql access
+    volumes:
+      - ekip_pgdata:/var/lib/postgresql/data
+    # Small-footprint tuning for a ~16 GB / 4-core workstation and a corpus of a few documents.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=64MB
+      - -c
+      - max_connections=20
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=32MB
+      - -c
+      - effective_cache_size=256MB
+      - -c
+      - max_wal_size=256MB
+      - -c
+      - max_worker_processes=4
+      - -c
+      - max_parallel_workers_per_gather=0
+      - -c
+      - autovacuum_max_workers=2
+    mem_limit: 384m
+    cpus: 1.0
+    shm_size: 64mb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+
+  backend:
+    build:
+      context: ./backend
+    container_name: ekip-backend
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ekip}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ekip_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-ekip}
+      # Keep CPU inference conservative by default so the host stays responsive.
+      GENERATION_THREADS: ${GENERATION_THREADS:-3}
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./data:/data:ro            # supplied assessment pack (read-only)
+      - ekip_storage:/storage      # managed copies of the documents (survives rebuilds)
+      - ekip_models:/models        # downloaded embedding + generation models (survives rebuilds)
+    depends_on:
+      db:
+        condition: service_healthy
+    mem_limit: 5g
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: ekip-frontend
+    restart: unless-stopped
+    environment:
+      VITE_API_PROXY_TARGET: http://backend:8000
+      VITE_DEV_HOST: 0.0.0.0
+    ports:
+      - "127.0.0.1:5173:5173"
+    volumes:
+      - ./frontend/src:/app/src
+      - ./frontend/index.html:/app/index.html
+    depends_on:
+      - backend
+
+volumes:
+  ekip_pgdata:
+  ekip_storage:
+  ekip_models:
