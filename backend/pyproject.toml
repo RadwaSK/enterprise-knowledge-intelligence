@@ -1,0 +1,67 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kentrick-eki-backend"
+version = "0.1.0"
+description = "Local, permission-safe enterprise knowledge assistant (assessment prototype)"
+requires-python = ">=3.11"
+dependencies = [
+    "pydantic>=2.9,<3",
+    "pydantic-settings>=2.6,<3",
+    "sqlalchemy>=2.0,<2.1",
+    "alembic>=1.13,<2",
+    "psycopg[binary]>=3.2,<4",
+]
+
+[project.optional-dependencies]
+# Local CPU embeddings (pulls PyTorch). Not needed for Phase 0-1 work or the fake-embedder tests.
+embeddings = [
+    "sentence-transformers>=3,<6",
+]
+# Local CPU text generation through llama.cpp (prebuilt Windows wheel; builds from source elsewhere).
+generation = [
+    "llama-cpp-python>=0.3.16,<0.4",
+]
+# HTTP API (FastAPI + uvicorn; httpx is used by the API tests' TestClient).
+api = [
+    "fastapi>=0.115,<1",
+    "uvicorn>=0.30,<1",
+    "httpx>=0.27,<1",
+]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.6",
+    "mypy>=1.8",
+]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+markers = [
+    "real_model: needs the downloaded sentence-transformers model (skipped when it is absent)",
+    "real_generation: needs the downloaded GGUF generation model; slow on CPU (skipped when absent)",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S608", "E501"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["torch", "sentence_transformers", "huggingface_hub", "llama_cpp"]
+ignore_missing_imports = true

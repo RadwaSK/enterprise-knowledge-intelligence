@@ -1,1 +1,67 @@
-# enterprise-knowledge-intelligence
+# Enterprise Knowledge Intelligence Platform
+
+A permission-aware, evidence-grounded RAG assistant that answers questions from internal documents while enforcing document-level permissions, policy authority, and citation validation — entirely local, on CPU, no GPU or paid API required.
+
+Built with FastAPI, React, PostgreSQL + pgvector, and a local quantized LLM (Qwen3-1.7B via llama.cpp). Developed as a technical assessment for Kentrick.AI.
+
+> The identity selector in the UI simulates authenticated users for demo purposes; it is not a production authentication mechanism.
+
+## Running it
+
+**Requirements:** Docker Desktop (with Compose). ~5 GB disk, ~4 GB free RAM, internet access for the first run only (model/image downloads).
+
+```bash
+docker compose up --build
+```
+
+First run builds the images, downloads the local models (~2 GB), starts PostgreSQL, and ingests the supplied documents. Subsequent runs are fast — nothing is re-downloaded.
+
+Open **http://localhost:5173**, pick one of the three demo identities, and ask a question. CPU inference takes roughly 40–120 seconds per answer.
+
+Sample questions to try per identity are in [`TestCases.md`](TestCases.md).
+
+To stop: `docker compose down` (preserves data). `docker compose down -v` deletes everything, including the database.
+
+### Command line
+
+```bash
+# Generate a grounded answer
+docker compose exec backend python -m app.answering --user u-proc-310 \
+  "Who must approve a USD 300,000 vendor contract?"
+
+# Retrieve authorized evidence without generation
+docker compose exec backend python -m app.retrieval --user u-eng-104 \
+  "How much notice do I need for annual leave?"
+```
+
+### Tests and evaluation
+
+```bash
+docker compose exec backend python -m pytest
+docker compose exec backend python -m app.evaluation.run
+docker compose exec backend python -m app.evaluation.answers
+docker compose exec frontend npm test
+```
+
+- **`pytest`** — backend unit/integration tests (authorization, ingestion, retrieval, validation, API). Fast, no real model required.
+- **`app.evaluation.run`** — retrieval/authorization evaluation. Builds a disposable scratch copy of the database, embeds it with the real local embedding model, and checks every case in `evaluation/cases.jsonl`: was the right evidence retrieved, was access enforced, was the correct policy version selected. No text generation. The real database and documents are never touched.
+- **`app.evaluation.answers`** — the full pipeline, end to end: retrieval → authority selection → real local-model generation → citation/claim validation → answer or abstain. Runs every case in `evaluation/answer_cases.jsonl` against the real model (no mocks), so it's slow (~1 min/question).
+- **`npm test`** — frontend component tests (Vitest).
+
+Both evaluation commands exit non-zero on a critical failure (an unauthorized disclosure, an unsupported published answer, a broken citation) and write a JSON report under `evaluation/results/` (git-ignored, regenerated each run).
+
+Full results and methodology: [`evaluation/reports/FINAL_EVALUATION_REPORT.md`](evaluation/reports/FINAL_EVALUATION_REPORT.md).
+
+## Known Limitations / Future Work
+
+- **Answer coverage:** the small local model only produces a verified answer for 12 of 35 answerable evaluation questions; the rest are safely withheld rather than answered wrongly.
+- **Claim validation is mechanical:** quotes, numbers and listed conditions are checked, not full semantic entailment — a real quote can still be incomplete.
+- **Speed:** ~40–120 s per model-backed answer, one request at a time, ~3 GB RAM for the backend.
+- **Human review:** backend states (`review_required`, etc.) exist; there is no reviewer queue or UI.
+- **Evaluation dataset:** 49 cases, written by the same team that built the system — not a general accuracy benchmark.
+- **Authentication:** the identity selector is a demo affordance, not real auth.
+- **Not implemented:** production identity integration, semantic entailment/contradiction checking, scalable multi-request inference, automated document ingestion pipelines, and the Azure production architecture (a separate, deferred assessment deliverable).
+
+## Disclaimer
+
+This is a mock implementation built for a technical assessment. Radwa Khattab is the project owner, responsible for its design, implementation, and final submitted version. AI-assisted was used in implementation, revised by Radwa.
