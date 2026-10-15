@@ -52,6 +52,22 @@ Both evaluation commands exit non-zero on a critical failure (an unauthorized di
 
 Full results and methodology: [`evaluation/reports/FINAL_EVALUATION_REPORT.md`](evaluation/reports/FINAL_EVALUATION_REPORT.md).
 
+## Azure Production Design
+
+Design-only (no deployed Azure resources) for how this prototype would evolve into the production platform. Two diagrams in [`AzureDesigns/`](AzureDesigns/):
+
+**Runtime / request path** — React on Static Web Apps, Entra ID sign-in, Container Apps running the same FastAPI orchestration/authorization logic as the local prototype, Azure AI Search for ACL-filtered hybrid retrieval, Azure Database for PostgreSQL as the authoritative source of ACLs/document versions (Container Apps rechecks against it before sending evidence to the model), Azure AI Foundry for grounded generation, Key Vault/Managed Identity for secrets, and App Insights/Monitor/Cost Management for observability. Fails closed on stale entitlements or an unavailable dependency.
+
+![Azure App Architecture](AzureDesigns/AzureAppArchitecture.png)
+
+**Content lifecycle / ingestion** — Blob Storage → Event Grid → Service Bus (durable, retry/DLQ) → Container Apps Jobs (validate/extract/hash/chunk/embed) → staged in PostgreSQL and AI Search as an *inactive* version pending owner review, then explicitly promoted or retired through the Container Apps API. Revocations apply immediately at the API/PostgreSQL layer, ahead of the async search index update, so a retired document stops being served before its index entry catches up.
+
+![Ingestion Pipeline](AzureDesigns/IngestionPipeline.png)
+
+## Decision Walkthrough
+
+[**link here**](Walkthrough Video) — 5–7 minute recording covering the decisions behind the local implementation and the Azure design.
+
 ## Known Limitations / Future Work
 
 - **Answer coverage:** the small local model only produces a verified answer for 12 of 35 answerable evaluation questions; the rest are safely withheld rather than answered wrongly.
@@ -60,7 +76,7 @@ Full results and methodology: [`evaluation/reports/FINAL_EVALUATION_REPORT.md`](
 - **Human review:** backend states (`review_required`, etc.) exist; there is no reviewer queue or UI.
 - **Evaluation dataset:** 49 cases, written by the same team that built the system — not a general accuracy benchmark.
 - **Authentication:** the identity selector is a demo affordance, not real auth.
-- **Not implemented:** production identity integration, semantic entailment/contradiction checking, scalable multi-request inference, automated document ingestion pipelines, and the Azure production architecture (a separate, deferred assessment deliverable).
+- **Not implemented (local prototype only):** production identity integration, semantic entailment/contradiction checking, scalable multi-request inference, and automated document ingestion pipelines. These are addressed by the Azure design above, not built locally.
 
 ## Disclaimer
 

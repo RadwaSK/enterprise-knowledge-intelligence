@@ -65,8 +65,6 @@ A critical failure (`amt-04`, below) was found during this run, fixed, and verif
 | 3. Authorization and malicious document | **Covered.** HR case: Engineering and Procurement refused identically to unrelated questions (`authz-01` to `authz-04`), HR entitled (`authz-05`). Injection: 4/4 refused, and the injected text never reached the model. No restricted marker appeared anywhere in any response. 8/8 pass | Complete |
 | 4. Regression detection | **Covered.** Two commands (`app.evaluation.run`, `app.evaluation.answers`) with release-blocking exit codes, independent re-checks of every published answer, and this run caught a real defect (`amt-04`) that was then fixed with a regression test | Complete |
 
-**Not delivered:** the Azure production design and the walkthrough, both deferred by instruction.
-
 ## Known limitations
 
 - **Low recall:** the 1.7B model, working with a strict verifier, gives a verified answer to only 12 of 35 answerable questions. Most of the rest are withheld, not answered wrongly. That is deliberate, but many valid answers are lost, especially amount, table and Legal-scope questions.
