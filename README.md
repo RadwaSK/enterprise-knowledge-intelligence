@@ -52,6 +52,32 @@ Both evaluation commands exit non-zero on a critical failure (an unauthorized di
 
 Full results and methodology: [`evaluation/reports/FINAL_EVALUATION_REPORT.md`](evaluation/reports/FINAL_EVALUATION_REPORT.md).
 
+## Local RAG Architecture
+
+Built with React, FastAPI, PostgreSQL + pgvector (local embeddings), and a local Qwen3 model via llama.cpp — no cloud services in this path.
+
+Each question goes through the same five steps, regardless of user or question:
+
+1. **User question + demo identity** — the backend resolves the selected test user's permitted documents from the supplied identity/entitlement files.
+2. **Permission-aware retrieval** — PostgreSQL full-text search and pgvector semantic search both run with the authorization filter already applied, then combine via reciprocal rank fusion. Unauthorized documents are excluded before ranking, not filtered afterward.
+3. **Authority and evidence checks** — the backend picks the applicable policy version, flags conflicting or retired sources, and checks whether the authorized evidence is actually sufficient to answer.
+4. **Local generation** — the Qwen3 model (CPU, via llama.cpp) drafts an answer using only the permitted, sufficient evidence.
+5. **Answer verification** — every claim and citation is checked against the source text. An answer that isn't supported is withheld or marked for review rather than shown as fact.
+
+```text
+User question + demo identity
+        ↓
+SQL authorization filtering
+        ↓
+BM25/full-text + pgvector → RRF fusion
+        ↓
+Authority, version and evidence sufficiency checks
+        ↓
+Local Qwen3 generation → claim/citation validation
+        ↓
+Verified answer or safe abstention
+```
+
 ## Azure Production Design
 
 Design-only (no deployed Azure resources) for how this prototype would evolve into the production platform. Two diagrams in [`AzureDesigns/`](AzureDesigns/):
