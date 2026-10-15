@@ -92,7 +92,7 @@ Design-only (no deployed Azure resources) for how this prototype would evolve in
 
 ## Decision Walkthrough
 
-[https://drive.google.com/file/d/1zjRwQavlSoPZaMpw7flVsMcdPkNUvZRx/](Walkthrough Video) — 5–7 minute recording covering the decisions behind the local implementation and the Azure design.
+[Walkthrough Video](https://drive.google.com/file/d/1zjRwQavlSoPZaMpw7flVsMcdPkNUvZRx/) — 5–7 minute recording covering the decisions behind the local implementation and the Azure design.
 
 ## Known Limitations / Future Work
 
